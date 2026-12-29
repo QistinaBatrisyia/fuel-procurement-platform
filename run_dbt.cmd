@@ -1,0 +1,1 @@
+@.venv\Scripts\python.exe -m dotenv run -- .venv\Scripts\dbt.exe %* --project-dir transform --profiles-dir transform

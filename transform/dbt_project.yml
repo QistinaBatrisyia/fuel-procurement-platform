@@ -1,0 +1,20 @@
+name: fuel_procurement
+version: "1.0.0"
+profile: fuel_procurement
+
+flags:
+  send_anonymous_usage_stats: false
+
+model-paths: ["models"]
+macro-paths: ["macros"]
+seed-paths: ["seeds"]
+
+models:
+  fuel_procurement:
+    silver:
+      +schema: silver
+      +materialized: table
+
+seeds:
+  fuel_procurement:
+    +schema: reference

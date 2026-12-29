@@ -1,0 +1,71 @@
+models:
+  - name: stations
+    description: One row for each station.
+    columns:
+      - name: station_id
+        data_tests: [unique, not_null]
+
+  - name: suppliers
+    description: One row for each supplier.
+    columns:
+      - name: supplier_id
+        data_tests: [unique, not_null]
+
+  - name: items
+    description: One row for each item that can be ordered.
+    columns:
+      - name: item_id
+        data_tests: [unique, not_null]
+
+  - name: fuel_prices
+    description: Real weekly pump prices from data.gov.my, in RM per litre.
+    columns:
+      - name: price_date
+        data_tests: [unique, not_null]
+
+  - name: station_budgets
+    description: One budget for each station, spend type and quarter.
+    columns:
+      - name: budget_id
+        data_tests: [unique, not_null]
+      - name: spend_type
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: [CAPEX, OPEX]
+
+  - name: purchase_orders
+    description: One row for each usable purchase order.
+    columns:
+      - name: po_id
+        data_tests: [unique, not_null]
+      - name: station_id
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('stations')
+                field: station_id
+      - name: spend_type
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: [CAPEX, OPEX, INVENTORY]
+
+  - name: goods_receipts
+    description: One row for each delivery.
+    columns:
+      - name: receipt_id
+        data_tests: [unique, not_null]
+
+  - name: invoices
+    description: One row for each invoice, with repeated bills flagged.
+    columns:
+      - name: invoice_id
+        data_tests: [unique, not_null]
+
+  - name: rejected_rows
+    description: Every row that could not be used, with the reason.
+    columns:
+      - name: reject_reason
+        data_tests: [not_null]

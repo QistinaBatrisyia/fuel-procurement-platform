@@ -1,0 +1,13 @@
+sources:
+  - name: bronze
+    description: Raw copies of the three sources. Every value is text.
+    tables:
+      - name: db_stations
+      - name: db_suppliers
+      - name: db_items
+      - name: db_purchase_orders
+      - name: db_goods_receipts
+      - name: db_invoices
+      - name: excel_supplier_prices
+      - name: excel_station_budgets
+      - name: api_fuel_prices
