@@ -1,0 +1,4 @@
+po_id,issue,reviewed_amount,decision,reviewed_by,reviewed_on,note
+PO00034,wrong_spend_type,255.00,corrected,Finance,2026-12-14,Made-up example: finance moved this to OPEX
+PO00012,price_above_agreed,654.50,accepted,Buyer,2026-12-14,Made-up example: urgent order so the higher price was agreed
+PO00051,price_above_agreed,3150.00,accepted,Buyer,2026-12-14,Made-up example: the order amount changed after this review

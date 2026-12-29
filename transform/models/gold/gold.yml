@@ -53,6 +53,12 @@ models:
         data_tests: [unique, not_null]
       - name: suggested_action
         data_tests: [not_null]
+      - name: status
+        description: Open, Resolved, or Review again if the amount changed.
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: [Open, Resolved, Review again]
 
   - name: fct_budget_vs_actual
     description: Budget against orders placed, by station and quarter.

@@ -3,8 +3,8 @@
 A data platform that brings together purchase orders, supplier prices, budgets
 and fuel prices, so problems in fuel station purchasing are easier to find.
 
-> **Status: in progress.** Stage 1 (loading all sources) is finished.
-> Parts marked *planned* are not built yet.
+> **Status: in progress.** Loading, cleaning and the star schema are finished.
+> Scheduling, automatic tests on GitHub and the Power BI report are planned.
 
 ## The problem
 
@@ -23,13 +23,19 @@ flowchart LR
     B[Excel<br>prices and budgets] --> P
     C[data.gov.my<br>fuel prices] --> P
     P --> D[(Bronze<br>raw copy)]
-    D -.-> E[(Silver<br>clean data)]
-    E -.-> F[(Gold<br>star schema)]
+    D --> E[(Silver<br>clean data)]
+    E --> F[(Gold<br>star schema)]
+    R[Rule tables] --> F
     F -.-> G[Power BI]
 ```
 
-Solid lines are built. Dotted lines are planned, using dbt for silver and gold,
-Airflow for scheduling and Power BI for reporting.
+Solid lines are built. Dotted lines are planned. Python loads bronze, and dbt
+builds and tests silver and gold. Airflow will schedule it later.
+
+This map from the dbt documentation shows how the tables connect. Green is
+bronze, grey is silver, purple is rule tables and brown is gold.
+
+![dbt lineage map](docs/images/dbt_lineage.png)
 
 ## What is real and what is made up
 
@@ -47,7 +53,44 @@ deliveries, duplicate invoices and prices above the agreed price. The answer
 key is in `data/planted_mistakes.csv`, so later checks can be measured
 against it.
 
-## What is loaded so far
+## Results so far
+
+All business figures below come from made-up data.
+
+**1. Late or above the agreed price?** 75 orders are late, and 30 cost more
+than agreed, by RM 88,772.66 in total.
+
+**2. Within budget?** OPEX looks badly overspent until the spend types are
+corrected:
+
+| OPEX for 2026 | Amount (RM) | Share of budget |
+|---|---|---|
+| Budget | 768,000.00 | |
+| Orders as recorded | 1,296,295.95 | 169% |
+| Orders after applying the spend type rules | 617,830.25 | 80% |
+
+Some stations still go over in single quarters.
+
+**3. Misclassified?** 40 orders have a spend type that does not match the
+rules. The platform flags them and suggests an action, and a person decides.
+
+### Checked against the answer key
+
+| Check | Planted | Found | Missed | False alarms |
+|---|---|---|---|---|
+| Late or not delivered | 75 | 75 | 0 | 0 |
+| Price above agreed | 30 | 30 | 0 | 0 |
+| Invoiced more than received | 20 | 20 | 0 | 0 |
+| Duplicate invoice | 10 | 10 | 0 | 0 |
+| Wrong spend type | 40 | 40 | 0 | 0 |
+| Possible split order | 15 | 15 | 0 | 0 |
+| Rejected orders | 13 | 13 | 0 | 0 |
+
+The 15 split orders also have the wrong spend type, so they count in both
+rows. I planted these mistakes and also wrote the checks, so a perfect score
+shows that the logic works as designed. Real data would be messier.
+
+## What is loaded
 
 | Source | Bronze tables | Rows |
 |---|---|---|
@@ -77,6 +120,10 @@ python -m venv .venv
 .venv\Scripts\python ingestion\load_source_db.py
 .venv\Scripts\python ingestion\load_excel.py
 .venv\Scripts\python ingestion\load_fuel_api.py
+
+# Build and test silver and gold, then compare with the answer key
+.\run_dbt.cmd build
+.venv\Scripts\python checks\compare_with_answer_key.py
 ```
 
 ## Design choices and trade-offs
@@ -85,6 +132,11 @@ python -m venv .venv
 |---|---|---|
 | Bronze stores every value as text | A messy value like `RM 6,000.00` cannot break the load | Silver has to convert the types |
 | Each load replaces the whole table | Simple, and running it twice never creates duplicates | Slower as data grows, and keeps no history |
+| Rules are in tables (`transform/seeds`), not in code | Finance can read and change them | Someone has to keep them up to date |
+| Rejected rows are kept with a reason | Nothing disappears without an explanation | Someone has to review the list |
+| Repeated bills are flagged, not removed | Paying twice is a real problem to show | Quantity checks have to leave them out |
+| Orders use the price valid on the order date | A later price rise does not change old results | The price list needs a start date for each price |
+| Reviews are cancelled if the order amount changes | An old approval cannot hide a new problem | Some orders are reviewed twice |
 | Fuel prices fall back to the official CSV | The API was down for part of the build | Two routes to look after |
 | Source and warehouse share one PostgreSQL server | Light enough for a laptop | A real company would keep them apart |
 
@@ -105,7 +157,11 @@ python -m venv .venv
 - The business data is made up, so results show that the process works. They
   say nothing about a real business.
 - Each purchase order has only one item.
-- Loads are started by hand until Airflow is added.
+- "Actual" spending means the value of orders placed, not money paid.
+- Overdue orders are measured on 15 December 2026, when the made-up data ends.
+- Orders without a station are rejected, so they are missing from the budgets.
+- Fuel prices are cleaned but not used in a report yet.
+- Everything is started by hand until Airflow is added.
 
 ## Data credit
 

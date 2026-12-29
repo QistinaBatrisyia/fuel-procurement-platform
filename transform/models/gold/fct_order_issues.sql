@@ -1,5 +1,6 @@
 -- One row for each problem found, with who should act and what to do.
--- An order with two problems appears twice.
+-- An order with two problems appears twice. Reviewed problems stay in the
+-- list, but their status changes.
 
 with issues as (
 
@@ -52,7 +53,22 @@ select
     issues.detail,
     issues.amount_at_risk,
     actions.who_acts,
-    actions.suggested_action
+    actions.suggested_action,
+
+    -- A review only counts while the order amount is still the same
+    case
+        when reviews.po_id is null then 'Open'
+        when reviews.reviewed_amount <> orders.order_amount
+            then 'Review again'
+        else 'Resolved'
+    end as status,
+    reviews.decision,
+    reviews.note as review_note
 from issues
+join {{ ref('fct_purchase_orders') }} as orders
+    on issues.po_id = orders.po_id
 left join {{ ref('issue_actions') }} as actions
     on issues.issue = actions.issue
+left join {{ ref('review_decisions') }} as reviews
+    on issues.po_id = reviews.po_id
+    and issues.issue = reviews.issue

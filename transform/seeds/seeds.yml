@@ -1,0 +1,27 @@
+seeds:
+  - name: spend_type_rules
+    description: The spend type each item category should have. Made up.
+    columns:
+      - name: item_category
+        data_tests: [unique, not_null]
+
+  - name: issue_actions
+    description: Who acts on each problem, and what to do.
+    columns:
+      - name: issue
+        data_tests: [unique, not_null]
+
+  - name: check_settings
+    description: Limits used by the checks. Made up.
+    columns:
+      - name: setting
+        data_tests: [unique, not_null]
+
+  - name: supplier_name_fixes
+    description: Known supplier misspellings and their correct names.
+    columns:
+      - name: wrong_name
+        data_tests: [unique, not_null]
+
+  - name: review_decisions
+    description: Decisions people made about flagged orders. Made-up examples.
