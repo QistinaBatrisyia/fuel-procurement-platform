@@ -7,7 +7,7 @@ select
     spend_type,
     quantity,
     unit_price,
-    quantity * unit_price as order_amount,
+    round(quantity * unit_price, 2) as order_amount,
     order_date,
     due_date,
     status

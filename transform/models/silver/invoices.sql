@@ -7,7 +7,7 @@ select
     po_id,
     quantity_invoiced,
     unit_price,
-    quantity_invoiced * unit_price as invoice_amount,
+    round(quantity_invoiced * unit_price, 2) as invoice_amount,
     invoice_date,
     paid_date,
     paid_amount,

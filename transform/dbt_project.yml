@@ -9,10 +9,17 @@ model-paths: ["models"]
 macro-paths: ["macros"]
 seed-paths: ["seeds"]
 
+vars:
+  # The made-up data ends here, so this is "today" for overdue orders
+  as_of_date: "2026-12-15"
+
 models:
   fuel_procurement:
     silver:
       +schema: silver
+      +materialized: table
+    gold:
+      +schema: gold
       +materialized: table
 
 seeds:

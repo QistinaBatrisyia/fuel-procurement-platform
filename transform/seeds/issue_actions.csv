@@ -1,0 +1,7 @@
+issue,who_acts,suggested_action
+late,Buyer,Contact the supplier for a delivery date
+price_above_agreed,Buyer,Ask the supplier to correct the price
+invoiced_more_than_received,Finance,Hold payment until the quantities match
+duplicate_invoice,Finance,Stop or recover the second payment
+wrong_spend_type,Finance,Confirm the spend type and correct the record
+possible_split,Finance,Review the orders together against the limit
