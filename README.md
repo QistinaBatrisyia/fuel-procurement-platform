@@ -3,9 +3,9 @@
 A data platform that brings together purchase orders, supplier prices, budgets
 and fuel prices, so problems in fuel station purchasing are easier to find.
 
-> **Status: in progress.** Loading, cleaning, the star schema and reliability
-> checks are finished.
-> Scheduling, automatic tests on GitHub and the Power BI report are planned.
+> **Status: in progress.** Loading, cleaning, the star schema, reliability
+> checks and scheduling are finished. Automatic tests on GitHub, the Power BI
+> report and the Databricks comparison are planned.
 
 ## The problem
 
@@ -28,10 +28,14 @@ flowchart LR
     E --> F[(Gold<br>star schema)]
     R[Rule tables] --> F
     F -.-> G[Power BI]
+    H[Airflow<br>schedule, retries, alerts] --> P
+    H --> D
 ```
 
 Solid lines are built. Dotted lines are planned. Python loads bronze, and dbt
-builds and tests silver and gold. Airflow will schedule it later.
+builds and tests silver and gold. Airflow runs both every day at 7 am, retries
+failed loads, records every task in `ops.run_log` and sends a Telegram alert
+when a task has failed for good.
 
 This map from the dbt documentation shows how the tables connect. Green is
 bronze, grey is silver, purple is rule tables and brown is gold.
@@ -91,6 +95,11 @@ The 15 split orders also have the wrong spend type, so they count in both
 rows. I planted these mistakes and also wrote the checks, so a perfect score
 shows that the logic works as designed. Real data would be messier.
 
+### Scheduling
+
+A full run in Airflow took between 21.6 and 43 seconds on my laptop (4 cores,
+16 GB of memory).
+
 ### Reliability
 
 `checks/check_reliability.py` changes the source on purpose and checks what the
@@ -117,11 +126,12 @@ You need Docker Desktop, Python 3.13 and Git. These commands are for Windows
 PowerShell.
 
 1. Clone the repository and open the folder.
-2. Copy `.env.example` to `.env` and choose your own password.
+2. Copy `.env.example` to `.env` and choose your own password. The Telegram
+   lines can stay empty.
 3. Run:
 
 ```powershell
-docker compose up -d
+docker compose up -d --wait postgres
 python -m venv .venv
 .venv\Scripts\python -m pip install -r requirements.txt
 
@@ -137,6 +147,10 @@ python -m venv .venv
 # Build and test silver and gold, then compare with the answer key
 .\run_dbt.cmd build
 .venv\Scripts\python checks\compare_with_answer_key.py
+
+# Optional: run it all from Airflow instead (http://localhost:8081)
+# Turn on the switch beside fuel_procurement to start it
+docker compose up -d --build
 
 # Optional: test the loader, then rebuild silver and gold
 .venv\Scripts\python checks\check_reliability.py
@@ -156,12 +170,15 @@ python -m venv .venv
 | Repeated bills are flagged, not removed | Paying twice is a real problem to show | Quantity checks have to leave them out |
 | Orders use the price valid on the order date | A later price rise does not change old results | The price list needs a start date for each price |
 | Reviews are cancelled if the order amount changes | An old approval cannot hide a new problem | Some orders are reviewed twice |
+| Airflow runs in one container, without Redis or separate workers | Fits on a laptop | Cannot spread work over several computers |
+| dbt and the loaders have their own Python environment inside the Airflow image | Their packages cannot clash with Airflow's | A larger image |
+| Alerts are sent only after the last retry | Problems that fix themselves do not disturb anyone | The alert comes a few minutes later |
 | Fuel prices fall back to the official CSV | The API was down for part of the build | Two routes to look after |
 | Source and warehouse share one PostgreSQL server | Light enough for a laptop | A real company would keep them apart |
 
 ## Failures and fixes
 
-**Fuel price API outage, 30 December 2026**
+### Real failure: fuel price API outage, 30 December 2026
 
 - **What happened:** the load stopped with a 30-second timeout.
 - **How I found the cause:** I sent the smallest possible request, for 2 rows.
@@ -170,6 +187,21 @@ python -m venv .venv
   separate server. The `_source` column records which one was used.
 - **Check:** when the API came back, both routes returned 985 rows with the
   same first and last dates.
+
+### Failures I caused on purpose, 31 December 2026
+
+| What broke | How it showed up | Fix |
+|---|---|---|
+| The database renamed `unit_price` to `price` | `load_source_db` failed twice and named the missing column | Restored the column while Airflow was still retrying, so the 3rd attempt worked |
+| Someone renamed a heading in the Excel price list | `load_excel` failed 3 times, dbt was held back and Telegram sent an alert | Restored the file from Git and ran it again |
+| A new item type (solar panel) had no spend type rule | All loads worked, but a dbt test failed and Telegram sent an alert | Added a rule to `spend_type_rules.csv`, with no code change |
+
+![Airflow after the Excel failure](docs/images/airflow_failure.png)
+
+**What I learned:** waiting can fix a website that is down, but not wrong data.
+So the loads retry, and the dbt step does not.
+
+You can repeat these with `checks/cause_failure.py`.
 
 ## Limitations
 
@@ -182,7 +214,9 @@ python -m venv .venv
 - Fuel prices are cleaned but not used in a report yet.
 - Bronze keeps the latest version of each row, not every past version.
 - New rows are only found if the source keeps `updated_at` correct.
-- Everything is started by hand until Airflow is added.
+- The schedule only runs while my laptop and Docker are on.
+- Airflow has no login page. That is only acceptable because its port is open
+  to this laptop alone.
 
 ## Data credit
 

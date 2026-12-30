@@ -3,3 +3,4 @@ Equipment,CAPEX,Equipment is used for years
 Cleaning,OPEX,Cleaning supplies are a daily running cost
 Maintenance,OPEX,Repairs keep existing equipment working
 Fuel,INVENTORY,Fuel is bought to be resold
+Energy,CAPEX,Energy equipment is used for years

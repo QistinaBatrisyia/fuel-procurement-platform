@@ -49,6 +49,7 @@ with DAG(
             "--log-path /tmp/dbt/logs"
         ),
         cwd=PROJECT,
+        retries=0,  # a failed data test will not fix itself by waiting
     )
 
     # The three loads can run side by side. dbt waits for all of them.
