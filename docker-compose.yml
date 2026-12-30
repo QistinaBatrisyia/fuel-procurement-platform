@@ -10,6 +10,46 @@ services:
     volumes:
       - pgdata:/var/lib/postgresql/data
       - ./sql/init:/docker-entrypoint-initdb.d
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER} -d source_procurement"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  airflow:
+    build:
+      context: .
+      dockerfile: orchestration/Dockerfile
+    command: standalone
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      # How our own scripts reach the database from inside Docker
+      POSTGRES_HOST: postgres
+      POSTGRES_PORT: "5432"
+      POSTGRES_USER: ${POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      # Alerts are skipped if these two are empty
+      TELEGRAM_BOT_TOKEN: ${TELEGRAM_BOT_TOKEN:-}
+      TELEGRAM_CHAT_ID: ${TELEGRAM_CHAT_ID:-}
+      # Airflow's own settings, kept small for a laptop
+      AIRFLOW__DATABASE__SQL_ALCHEMY_CONN: postgresql+psycopg2://${POSTGRES_USER}:${POSTGRES_PASSWORD}@postgres:5432/airflow
+      AIRFLOW__CORE__EXECUTOR: LocalExecutor
+      AIRFLOW__CORE__PARALLELISM: "4"
+      AIRFLOW__CORE__LOAD_EXAMPLES: "false"
+      # No login page. Safe only because the port below is open to this laptop
+      AIRFLOW__CORE__SIMPLE_AUTH_MANAGER_ALL_ADMINS: "true"
+    ports:
+      - "127.0.0.1:8081:8080"
+    volumes:
+      - ./orchestration/dags:/opt/airflow/dags:ro
+      - ./ingestion:/opt/project/ingestion:ro
+      - ./transform:/opt/project/transform:ro
+      - ./data:/opt/project/data:ro
+      - airflow-logs:/opt/airflow/logs
+    mem_limit: 4g
 
 volumes:
   pgdata:
+  airflow-logs:

@@ -7,9 +7,10 @@ load_dotenv()
 
 
 def get_connection(database):
+    # On the laptop: 127.0.0.1, port 5433. Inside Docker, Airflow sets both.
     return psycopg.connect(
-        host="127.0.0.1",
-        port=5433,
+        host=os.environ.get("POSTGRES_HOST", "127.0.0.1"),
+        port=os.environ.get("POSTGRES_PORT", "5433"),
         dbname=database,
         user=os.environ["POSTGRES_USER"],
         password=os.environ["POSTGRES_PASSWORD"],
