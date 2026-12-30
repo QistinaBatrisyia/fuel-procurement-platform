@@ -70,3 +70,4 @@ if __name__ == "__main__":
         reset()
         check("Everything is back to 615 orders", ask(ROWS) == (615, 615))
         print(f"\n{sum(results)} of {len(results)} passed")
+    sys.exit(0 if all(results) else 1)

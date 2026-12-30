@@ -1,11 +1,13 @@
 # Fuel Station Procurement Data Platform
 
+[![Tests](https://github.com/QistinaBatrisyia/fuel-procurement-platform/actions/workflows/tests.yml/badge.svg)](https://github.com/QistinaBatrisyia/fuel-procurement-platform/actions/workflows/tests.yml)
+
 A data platform that brings together purchase orders, supplier prices, budgets
 and fuel prices, so problems in fuel station purchasing are easier to find.
 
 > **Status: in progress.** Loading, cleaning, the star schema, reliability
-> checks and scheduling are finished. Automatic tests on GitHub, the Power BI
-> report and the Databricks comparison are planned.
+> checks, scheduling and automatic tests are finished. The Power BI report and
+> the Databricks comparison are planned.
 
 ## The problem
 
@@ -112,6 +114,18 @@ loader does. All 8 checks pass.
 | A new column appears | Adds it to bronze and reports it |
 | A column disappears or is renamed | Stops, names the column and keeps the old rows |
 
+### Automatic tests
+
+Every push makes GitHub build the whole project on a new, empty database:
+
+1. 11 Python tests, such as an API outage and a missing Excel heading
+2. Create the tables and load all sources
+3. Build silver and gold, with 55 dbt tests
+4. Compare the results with the answer key
+5. Run the 8 reliability checks
+
+If any step fails, the push gets a red cross.
+
 ## What is loaded
 
 | Source | Bronze tables | Rows |
@@ -152,6 +166,10 @@ python -m venv .venv
 # Turn on the switch beside fuel_procurement to start it
 docker compose up -d --build
 
+# Optional: run the Python tests
+.venv\Scripts\python -m pip install -r requirements-dev.txt
+.venv\Scripts\python -m pytest
+
 # Optional: test the loader, then rebuild silver and gold
 .venv\Scripts\python checks\check_reliability.py
 .\run_dbt.cmd build
@@ -170,6 +188,8 @@ docker compose up -d --build
 | Repeated bills are flagged, not removed | Paying twice is a real problem to show | Quantity checks have to leave them out |
 | Orders use the price valid on the order date | A later price rise does not change old results | The price list needs a start date for each price |
 | Reviews are cancelled if the order amount changes | An old approval cannot hide a new problem | Some orders are reviewed twice |
+| Tests use a small saved sample of fuel prices | A website outage cannot fail the tests | They do not notice if the live API changes |
+| Package versions are fixed in `requirements.txt` | The project installs the same way everywhere | They have to be updated by hand |
 | Airflow runs in one container, without Redis or separate workers | Fits on a laptop | Cannot spread work over several computers |
 | dbt and the loaders have their own Python environment inside the Airflow image | Their packages cannot clash with Airflow's | A larger image |
 | Alerts are sent only after the last retry | Problems that fix themselves do not disturb anyone | The alert comes a few minutes later |
@@ -215,6 +235,7 @@ You can repeat these with `checks/cause_failure.py`.
 - Bronze keeps the latest version of each row, not every past version.
 - New rows are only found if the source keeps `updated_at` correct.
 - The schedule only runs while my laptop and Docker are on.
+- The GitHub tests do not start Airflow itself.
 - Airflow has no login page. That is only acceptable because its port is open
   to this laptop alone.
 

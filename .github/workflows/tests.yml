@@ -1,0 +1,71 @@
+name: Tests
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    # A new, empty database for every run. This password is only for testing.
+    env:
+      POSTGRES_USER: procurement
+      POSTGRES_PASSWORD: only-for-tests
+      PGPASSWORD: only-for-tests
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: procurement
+          POSTGRES_PASSWORD: only-for-tests
+          POSTGRES_DB: source_procurement
+        ports:
+          - 5433:5432
+        options: >-
+          --health-cmd "pg_isready -U procurement -d source_procurement"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.13"
+          cache: pip
+          cache-dependency-path: requirements*.txt
+
+      - name: Install packages
+        run: pip install -r requirements-dev.txt
+
+      - name: Test the Python code
+        run: pytest -v
+
+      - name: Create the databases and tables
+        run: |
+          for file in sql/init/*.sql; do
+            psql -h 127.0.0.1 -p 5433 -U procurement -d source_procurement \
+              -v ON_ERROR_STOP=1 -f "$file"
+          done
+
+      - name: Load all sources into bronze
+        run: |
+          python ingestion/generate_source_data.py
+          python ingestion/load_source_db.py
+          python ingestion/load_excel.py
+          python tests/load_sample_fuel_prices.py
+
+      - name: Build and test the warehouse with dbt
+        run: dbt build --project-dir transform --profiles-dir transform
+
+      - name: Compare with the answer key
+        run: python checks/compare_with_answer_key.py
+
+      - name: Test the reliability of the loader
+        run: python checks/check_reliability.py

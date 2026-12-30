@@ -30,6 +30,7 @@ def main():
             "WHERE table_name = 'purchase_orders'"
         ).fetchall()
 
+    mistakes_made = 0
     print(f"{'check':<30}{'planted':>8}{'found':>8}{'missed':>8}{'extra':>8}")
     for check, mistakes in EXPECTED.items():
         should_find = {po for po, mistake in planted if mistake in mistakes}
@@ -38,6 +39,10 @@ def main():
               f"{len(should_find & did_find):>8}"
               f"{len(should_find - did_find):>8}"
               f"{len(did_find - should_find):>8}")
+        mistakes_made += len(should_find ^ did_find)
+
+    # A non-zero exit tells GitHub that this check failed
+    sys.exit(1 if mistakes_made else 0)
 
 
 if __name__ == "__main__":
