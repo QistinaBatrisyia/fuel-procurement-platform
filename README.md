@@ -3,7 +3,8 @@
 A data platform that brings together purchase orders, supplier prices, budgets
 and fuel prices, so problems in fuel station purchasing are easier to find.
 
-> **Status: in progress.** Loading, cleaning and the star schema are finished.
+> **Status: in progress.** Loading, cleaning, the star schema and reliability
+> checks are finished.
 > Scheduling, automatic tests on GitHub and the Power BI report are planned.
 
 ## The problem
@@ -90,6 +91,18 @@ The 15 split orders also have the wrong spend type, so they count in both
 rows. I planted these mistakes and also wrote the checks, so a perfect score
 shows that the logic works as designed. Real data would be messier.
 
+### Reliability
+
+`checks/check_reliability.py` changes the source on purpose and checks what the
+loader does. All 8 checks pass.
+
+| Situation | What the loader does |
+|---|---|
+| Nothing is new | Reads only the latest rows again, with no duplicates |
+| New or changed orders | Loads only those rows and updates the old version |
+| A new column appears | Adds it to bronze and reports it |
+| A column disappears or is renamed | Stops, names the column and keeps the old rows |
+
 ## What is loaded
 
 | Source | Bronze tables | Rows |
@@ -124,6 +137,10 @@ python -m venv .venv
 # Build and test silver and gold, then compare with the answer key
 .\run_dbt.cmd build
 .venv\Scripts\python checks\compare_with_answer_key.py
+
+# Optional: test the loader, then rebuild silver and gold
+.venv\Scripts\python checks\check_reliability.py
+.\run_dbt.cmd build
 ```
 
 ## Design choices and trade-offs
@@ -131,7 +148,9 @@ python -m venv .venv
 | Choice | Why | Trade-off |
 |---|---|---|
 | Bronze stores every value as text | A messy value like `RM 6,000.00` cannot break the load | Silver has to convert the types |
-| Each load replaces the whole table | Simple, and running it twice never creates duplicates | Slower as data grows, and keeps no history |
+| Orders, receipts and invoices load only new or changed rows, using `updated_at` | Avoids copying everything each time | Deleted rows are not noticed until a full reload (`--full`) |
+| The loader reads the last saved moment again | Rows saved at the same moment are never missed | A few rows are loaded twice, but replaced and not doubled |
+| Small lists, Excel files and fuel prices are replaced each time | They are small, so this is simpler | Would be slow if they grew a lot |
 | Rules are in tables (`transform/seeds`), not in code | Finance can read and change them | Someone has to keep them up to date |
 | Rejected rows are kept with a reason | Nothing disappears without an explanation | Someone has to review the list |
 | Repeated bills are flagged, not removed | Paying twice is a real problem to show | Quantity checks have to leave them out |
@@ -161,6 +180,8 @@ python -m venv .venv
 - Overdue orders are measured on 15 December 2026, when the made-up data ends.
 - Orders without a station are rejected, so they are missing from the budgets.
 - Fuel prices are cleaned but not used in a report yet.
+- Bronze keeps the latest version of each row, not every past version.
+- New rows are only found if the source keeps `updated_at` correct.
 - Everything is started by hand until Airflow is added.
 
 ## Data credit
